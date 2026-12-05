@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+import urllib.parse
 
 from ccai.dataprofiles.couchdbprofile import CouchDbProfile
 from ccai.dataprofiles.databasebasicsocketprofile import DatabaseBasicSocketProfile
@@ -163,6 +164,35 @@ class WellKnownAndValidationTests(unittest.TestCase):
         profile = manager.lookup_profile("sf-no-schema")
         self.assertIsInstance(profile, SnowflakeProfile)
         self.assertIsNone(profile.schema)
+
+
+class _ReservedCharCredential:
+    """Credential whose password contains URL user-info reserved characters."""
+
+    username = "admin"
+    password = "p@ss/word#1"
+
+
+class ConnectionStringQuotingTests(unittest.TestCase):
+    """MYT-855: credentials with reserved characters must round-trip through a URL parser."""
+
+    def setUp(self) -> None:
+        self.profile_mgr = DataProfileManager()
+        self.profile_mgr.load_datasource_profiles(LANDSCAPE_DATA)
+
+    def _check(self, profile_name: str, expected_host: str) -> None:
+        profile = self.profile_mgr.lookup_profile(profile_name)
+        connstr = profile.connection_string(_ReservedCharCredential())
+        parsed = urllib.parse.urlsplit(connstr)
+        self.assertEqual(parsed.hostname, expected_host)
+        self.assertEqual(urllib.parse.unquote(parsed.username or ""), _ReservedCharCredential.username)
+        self.assertEqual(urllib.parse.unquote(parsed.password or ""), _ReservedCharCredential.password)
+
+    def test_couchdb_connection_string_quotes_credentials(self) -> None:
+        self._check("couchdb-example", "somedb.somecompany.com")
+
+    def test_mongodb_atlas_connection_string_quotes_credentials(self) -> None:
+        self._check("mongodb-example", "automation-mojo-db.q0jpg0g.mongodb.net")
 
 
 if __name__ == "__main__":
