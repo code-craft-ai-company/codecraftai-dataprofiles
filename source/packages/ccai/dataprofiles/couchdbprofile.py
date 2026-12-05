@@ -13,6 +13,8 @@ __credits__ = []
 
 from typing import Dict
 
+import urllib.parse
+
 from ccai.dataprofiles.basedataprofile import BaseDataProfile
 from ccai.interfaces.ibasiccredential import IBasicCredential
 
@@ -79,8 +81,14 @@ class CouchDbProfile(BaseDataProfile):
             :param credobj: Credential object containing the username and password.
 
             :returns: Connection string for the server.
+
+            .. note:: The username and password are percent-encoded (RFC 3986 user-info), so a
+                      credential containing reserved characters such as ``@``, ``:``, ``/`` or
+                      ``#`` cannot change the parsed host or credential.
         """
-        connstr = f"{self._scheme}://{credobj.username}:{credobj.password}@{self._host}:{self._port}"
+        username = urllib.parse.quote(credobj.username, safe="")
+        password = urllib.parse.quote(credobj.password, safe="")
+        connstr = f"{self._scheme}://{username}:{password}@{self._host}:{self._port}"
         return connstr
 
     @classmethod

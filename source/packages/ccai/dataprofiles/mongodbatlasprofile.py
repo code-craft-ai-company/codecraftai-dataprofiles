@@ -13,6 +13,8 @@ __credits__ = []
 
 from typing import Dict
 
+import urllib.parse
+
 from ccai.dataprofiles.basedataprofile import BaseDataProfile
 from ccai.interfaces.ibasiccredential import IBasicCredential
 
@@ -54,8 +56,14 @@ class MongoDBAtlasProfile(BaseDataProfile):
             :param credobj: Credential object containing the username and password.
 
             :returns: Expanded connection string.
+
+            .. note:: The username and password are escaped with :func:`urllib.parse.quote_plus`
+                      as the MongoDB connection string format requires for reserved characters
+                      in user-info (https://www.mongodb.com/docs/manual/reference/connection-string/).
         """
-        connstr = self._connection.replace("<username>", credobj.username).replace("<password>", credobj.password)
+        username = urllib.parse.quote_plus(credobj.username, safe="")
+        password = urllib.parse.quote_plus(credobj.password, safe="")
+        connstr = self._connection.replace("<username>", username).replace("<password>", password)
         return connstr
 
     @classmethod
